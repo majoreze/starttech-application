@@ -23,8 +23,7 @@ permissions:
 jobs:
   unit-tests:
     name: Backend Unit Tests
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'self-hosted' }}
-
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: Server/MuchToDo
