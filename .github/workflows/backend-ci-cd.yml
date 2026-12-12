@@ -35,7 +35,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: '1.25.1'
+          go-version: '1.25.7'
           cache-dependency-path: Server/MuchToDo/go.sum
 
       - name: Download dependencies
@@ -65,7 +65,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: '1.25.1'
+          go-version: '1.25.7'
           cache-dependency-path: Server/MuchToDo/go.sum
 
       - name: Download dependencies
@@ -95,7 +95,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: '1.25.1'
+          go-version: '1.25.7'
           cache-dependency-path: Server/MuchToDo/go.sum
 
       - name: Download dependencies
