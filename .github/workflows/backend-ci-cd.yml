@@ -6,14 +6,14 @@ on:
       - runner-validation
     paths:
       - "Server/MuchToDo/**"
-      - ".github/workflows/backend-ci.yml"
+      - ".github/workflows/backend-ci-cd.yml"
 
   pull_request:
     branches:
       - runner-validation
     paths:
       - "Server/MuchToDo/**"
-      - ".github/workflows/backend-ci.yml"
+      - ".github/workflows/backend-ci-cd.yml"
 
   workflow_dispatch:
 
@@ -143,32 +143,39 @@ jobs:
           aws-region: us-east-1
           allowed-account-ids: '797260139832'
 
-      - name: Verify AWS identity
-        run: aws sts get-caller-identity
+      - name: Verify GitHub Actions AWS identity
+        run: |
+          aws sts get-caller-identity
 
       - name: Log in to Amazon ECR
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2.1.7
 
 
-      - name: Build and push backend image
+
+      - name: Build or retrieve backend image
+        id: image
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           ECR_REPOSITORY: starttech-backend-api
           IMAGE_TAG: ${{ github.sha }}
         run: |
+          IMAGE_URI="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+
           if aws ecr describe-images \
             --repository-name "$ECR_REPOSITORY" \
             --image-ids imageTag="$IMAGE_TAG" \
             >/dev/null 2>ecr-error.log; then
 
-            echo "Image already exists. Reusing $IMAGE_TAG"
+            echo "Image already exists. Retrieving $IMAGE_URI"
+            docker pull "$IMAGE_URI"
+            echo "image_exists=true" >> "$GITHUB_OUTPUT"
 
           else
             if grep -q "ImageNotFoundException" ecr-error.log; then
-              echo "Image not found. Building and publishing $IMAGE_TAG"
-              docker build -t "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" .
-              docker push "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+              echo "Image not found. Building $IMAGE_URI"
+              docker build -t "$IMAGE_URI" .
+              echo "image_exists=false" >> "$GITHUB_OUTPUT"
             else
               echo "ERROR: Unable to check ECR image."
               cat ecr-error.log >&2
@@ -176,11 +183,83 @@ jobs:
             fi
           fi
 
+      - name: Scan backend image for vulnerabilities
+        id: trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ steps.login-ecr.outputs.registry }}/starttech-backend-api:${{ github.sha }}
+          scan-type: image
+          format: json
+          output: trivy-results.json
+          exit-code: '1'
+          ignore-unfixed: false
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+
+      - name: Upload Trivy vulnerability report
+        if: always() && hashFiles('trivy-results.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-trivy-vulnerability-report
+          path: trivy-results.json
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Publish scanned backend image to ECR
+        if: steps.image.outputs.image_exists == 'false'
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: starttech-backend-api
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+
+
       - name: Configure kubectl for EKS
         run: |
           aws eks update-kubeconfig \
             --region us-east-1 \
             --name starttech-cluster
+
+      - name: Verify Kubernetes deployment permissions
+        run: |
+          set -euo pipefail
+
+          echo "Verifying GitHub Actions Kubernetes permissions..."
+
+          for verb in get patch watch; do
+            echo "Checking permission: $verb"
+
+            permission=$(kubectl auth can-i "$verb" deployments/backend-api -n starttech)
+
+            if [[ "$permission" != "yes" ]]; then
+              echo "ERROR: GitHub Actions lacks the '$verb' permission on backend-api."
+              exit 1
+            fi
+
+            echo "PASS: GitHub Actions has '$verb' permission on backend-api."
+          done
+
+          echo "All required Kubernetes deployment permissions verified."
+
+      - name: Verify Kubernetes deployment permissions
+        run: |
+          set -euo pipefail
+
+          echo "Verifying GitHub Actions Kubernetes permissions..."
+
+          for verb in get patch watch; do
+            echo "Checking permission: $verb"
+
+            permission=$(kubectl auth can-i "$verb" deployments/backend-api -n starttech)
+
+            if [[ "$permission" != "yes" ]]; then
+              echo "ERROR: GitHub Actions lacks the '$verb' permission on backend-api."
+              exit 1
+            fi
+          done
+
+          echo "All required Kubernetes deployment permissions verified."
 
       - name: Update backend Deployment image
         env:

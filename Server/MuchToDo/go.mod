@@ -1,6 +1,6 @@
 module github.com/Innocent9712/much-to-do/Server/MuchToDo
 
-go 1.25.1
+go 1.25.7
 
 require (
 	github.com/gin-contrib/cors v1.7.6
