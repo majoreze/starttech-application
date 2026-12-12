@@ -109,7 +109,7 @@ jobs:
 
   publish-and-deploy:
     name: Publish Image and Deploy to EKS
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
 
     needs:
       - unit-tests
