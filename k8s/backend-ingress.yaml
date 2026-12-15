@@ -6,7 +6,7 @@ metadata:
   annotations:
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/target-type: ip
-    alb.ingress.kubernetes.io/subnets: subnet-0d4d4127fa7e22e44,subnet-0aa9c4c30614610ed
+    alb.ingress.kubernetes.io/subnets: subnet-0c8f18f9e780f7778,subnet-0ba9c0e1b2ec19c86
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80}]'
     alb.ingress.kubernetes.io/healthcheck-path: /api/health
     alb.ingress.kubernetes.io/healthcheck-port: traffic-port

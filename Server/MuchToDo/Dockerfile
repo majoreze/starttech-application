@@ -1,6 +1,6 @@
 
 # Stage 1: Build the Go application
-FROM golang:1.25.7-alpine AS builder
+FROM golang:1.27.5-alpine AS builder
 
 WORKDIR /app
 
@@ -25,7 +25,7 @@ FROM alpine:3.22
 WORKDIR /app
 
 # Install trusted CA certificates for HTTPS connections
-RUN apk add --no-cache ca-certificates
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates
 
 # Configure a writable home directory for the non-root user
 ENV HOME=/tmp
